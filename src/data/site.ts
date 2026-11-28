@@ -37,6 +37,15 @@ export const projects = [
     crop: [0.08, 0.33, 0.84, 0.28],
   },
   {
+    name: 'Hermes Bot',
+    url: 'https://github.com/dantemoon1/hermes-bot',
+    host: 'github.com/dantemoon1',
+    blurb: 'A Mac home for the AI bots you run yourself.',
+    detail: 'A native Mac app for Hermes bots. Replies stream in with lists, code and little charts the bots draw, and a bot asks in the chat before it runs anything.',
+    image: '/shots/hermes-bot.png',
+    crop: [0, 0, 1, 1],
+  },
+  {
     name: 'Lofi New Tab',
     url: 'https://github.com/dantemoon1/lofi-newtab',
     host: 'github.com/dantemoon1',
