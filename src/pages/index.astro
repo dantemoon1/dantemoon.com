@@ -29,7 +29,7 @@ const barRects = bars.map((w, i) => {
   <body>
     <main class="receipt">
       <header>
-        <p class="brand">{site.domain}</p>
+        <h1 class="brand">{site.name}</h1>
         <p>Chicago, IL</p>
         <p class="printed">Printed <span id="printed">today</span></p>
       </header>
@@ -37,15 +37,15 @@ const barRects = bars.map((w, i) => {
       <hr />
 
       <section class="now" tabindex="0">
-        <h2>Now</h2>
-        <p class="name">{site.name}</p>
+        <h2>Hey, I’m Dante.</h2>
         <p>{site.now}</p>
+        <p class="bio">{site.bio}</p>
       </section>
 
       <hr />
 
       <section>
-        <h2>Made to order</h2>
+        <h2>Things I’ve made</h2>
         <ol class="items">
           {
             projects.map((p, i) => (
@@ -57,18 +57,13 @@ const barRects = bars.map((w, i) => {
                     <span class="go">↗</span>
                   </span>
                   <span class="blurb">{p.blurb}</span>
-                  <canvas class="dither" data-src={p.image} data-crop={p.crop.join(',')} aria-label={`Screenshot of ${p.name}`} role="img" />
+                  <canvas class="dither" data-src={p.image} data-scale={p.scale} data-crop={p.crop.join(',')} aria-label={`Screenshot of ${p.name}`} role="img" />
                   <span class="host">{p.host}</span>
                 </a>
               </li>
             ))
           }
         </ol>
-        <p class="total">
-          <span>Order total</span>
-          <span class="leader" aria-hidden="true"></span>
-          <span>{projects.length}</span>
-        </p>
       </section>
 
       <hr />
@@ -117,7 +112,6 @@ const barRects = bars.map((w, i) => {
 
     <script type="application/json" id="projects" set:html={JSON.stringify(projects)} />
     <script type="application/json" id="now-collage" set:html={JSON.stringify(nowCollage)} />
-    <script type="application/json" id="site" set:html={JSON.stringify(site)} />
 
 
     <script>
@@ -180,6 +174,7 @@ const barRects = bars.map((w, i) => {
           sy = Math.min(Math.max(my - sh / 2, 0), ih - sh);
         }
         const w = Math.round(canvas.clientWidth / scale);
+        canvas.style.imageRendering = scale < 1 ? "auto" : "pixelated";
         const h = Math.round(opts.fit === 'contain' && aspect ? w / aspect : (w * sh) / sw);
         canvas.width = w;
         canvas.height = h;
@@ -274,14 +269,20 @@ const barRects = bars.map((w, i) => {
       }
 
       // Mobile: screenshots sit inline in the receipt.
-      document.querySelectorAll<HTMLCanvasElement>('canvas.dither').forEach(async (canvas) => {
-        const img = await load(canvas.dataset.src!);
-        if (canvas.clientWidth) dither(canvas, img, canvas.dataset.crop!.split(',').map(Number), ASPECT);
+      const inlinePreviews = new ResizeObserver((entries) => {
+        for (const { target } of entries) {
+          const canvas = target as HTMLCanvasElement;
+          if (!canvas.clientWidth) continue;
+          load(canvas.dataset.src!).then((img) => {
+            if (canvas.clientWidth) dither(canvas, img, canvas.dataset.crop!.split(',').map(Number), ASPECT, Number(canvas.dataset.scale) || SCALE);
+          });
+        }
       });
+      document.querySelectorAll('canvas.dither').forEach((canvas) => inlinePreviews.observe(canvas));
 
       // Desktop: an e-ink display beside the receipt. Hovering a project shows it;
       // hovering "Now" shows Chicago, Optum and UIUC together as a collage.
-      type Slide = { name: string; host: string; url: string; detail: string; image: string; crop?: number[]; fit?: string };
+      type Slide = { name: string; host: string; url: string; detail: string; image: string; scale?: number; crop?: number[]; fit?: string };
       const projects: Slide[] = JSON.parse(document.getElementById('projects')!.textContent!);
       type Collage = {
         items: { image: string; x: number; y: number; w: number; rotate: number; invert?: boolean }[];
@@ -331,7 +332,6 @@ const barRects = bars.map((w, i) => {
       const display = document.querySelector<HTMLElement>('.display')!;
       const screen = display.querySelector<HTMLCanvasElement>('.display-canvas')!;
       const nowSection = document.querySelector<HTMLElement>('.now')!;
-      const siteInfo = JSON.parse(document.getElementById('site')!.textContent!);
       const caption = document.querySelector<HTMLElement>('.caption')!;
 
       function setCaption(kicker: string, title: string, body: string, link?: { url: string; label: string }) {
@@ -363,9 +363,9 @@ const barRects = bars.map((w, i) => {
           if (token !== drawToken) return;
           if (slide === 'now') {
             dither(screen, img, undefined, ASPECT);
-            setCaption('Now', siteInfo.name, siteInfo.bio);
+            setCaption('', '', nowSection.querySelector('.bio')!.textContent!);
           } else {
-            dither(screen, img, slide.crop, ASPECT, SCALE, slide);
+            dither(screen, img, slide.crop, ASPECT, slide.scale, slide);
             const i = projects.indexOf(slide);
             setCaption(String(i + 1).padStart(2, '0'), slide.name, slide.detail, { url: slide.url, label: slide.host });
           }
@@ -390,15 +390,6 @@ const barRects = bars.map((w, i) => {
       nowSection.addEventListener('focus', () => select('now'));
       select('now');
 
-      // Desktop: shrink everything slightly if the window is too short for the receipt.
-      function fit() {
-        document.body.style.zoom = '';
-        if (!display.offsetParent) return;
-        const h = document.querySelector<HTMLElement>(".receipt")!.offsetHeight + 96;
-        if (h > innerHeight) document.body.style.zoom = String(innerHeight / h);
-      }
-      fit();
-      addEventListener('resize', fit);
       addEventListener('resize', () => {
         const key = active || 'now';
         active = '';
@@ -420,7 +411,7 @@ const barRects = bars.map((w, i) => {
   html {
     background: var(--panel);
     color: var(--ink);
-    font: 15px/1.6 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+    font: 16px/1.5 'IBM Plex Mono', ui-monospace, Menlo, monospace;
     -webkit-font-smoothing: antialiased;
   }
   body { margin: 0; padding: 4rem 1rem 6rem; min-height: 100vh; }
@@ -448,7 +439,7 @@ const barRects = bars.map((w, i) => {
     padding: 0.6rem 1.4rem;
     border: 1.5px dashed var(--faint);
     border-radius: 4px;
-    margin-bottom: 1.25rem;
+    margin: 0 0 1.25rem;
   }
   .printed { color: var(--faint); font-size: 0.8rem; }
 
@@ -460,7 +451,8 @@ const barRects = bars.map((w, i) => {
     text-transform: uppercase;
     margin: 0 0 0.75rem;
   }
-  .name { font-size: 1.35rem; font-weight: 600; }
+  .now h2 { font-size: 1.2rem; letter-spacing: normal; text-transform: none; margin-bottom: 0.4rem; }
+  .now p + p { margin-top: 0.75rem; }
 
   .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.5rem; }
   .item { display: block; padding: 0.5rem; margin: -0.5rem; }
@@ -486,12 +478,6 @@ const barRects = bars.map((w, i) => {
   .item:hover .host, .item:hover .leader { color: var(--paper); border-color: var(--paper); }
   .item:hover .dither { filter: invert(1); border-color: var(--paper); }
 
-  .total {
-    display: flex; align-items: baseline; gap: 0.5rem;
-    margin-top: 1.25rem; padding-top: 0.75rem; border-top: 1.5px dashed var(--faint);
-    font-weight: 600; text-transform: uppercase; font-size: 0.85rem; letter-spacing: 0.08em;
-  }
-
   .contact { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .contact a { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0.4rem 0.15rem 0.15rem; margin-left: -0.15rem; }
   .contact span { text-decoration: underline; text-underline-offset: 3px; }
@@ -508,25 +494,30 @@ const barRects = bars.map((w, i) => {
 
   /* Desktop: text-only receipt with the e-ink display beside it */
   @media (min-width: 1040px) {
+    html { font-size: clamp(14px, 1.75vh, 16px); line-height: 1.4; }
     body {
-      display: flex; align-items: center; gap: 4rem;
-      padding: 2.5rem 4rem 2.5rem 3rem;
+      display: flex; align-items: center; gap: clamp(2rem, 5vw, 5rem);
+      max-width: 86rem; margin: 0 auto; padding: 1rem 2rem;
     }
-    .receipt { margin: 0; padding: 1.75rem 2rem 1.5rem; max-width: none; width: 34rem; flex-shrink: 0; }
+    .receipt { margin: 0; padding: 1.25rem 1.75rem; max-width: none; width: 34rem; flex-shrink: 0; }
     .receipt .dither, .receipt .host { display: none; }
-    .brand { margin-bottom: 0.75rem; }
-    .contact { display: flex; justify-content: space-between; gap: 0.5rem; }
-    .items { gap: 1rem; }
-    hr { margin: 1.15rem 0; }
-    .stars { margin: 1.25rem 0 1rem; }
-    .order-no { font-size: 0.75rem; letter-spacing: 0.2em; color: var(--faint); }
-  .barcode { margin-top: 0.75rem; height: 30px; }
+    .brand { margin-bottom: 0.5rem; padding: 0.35rem 1.2rem; }
+    h2 { margin-bottom: 0.5rem; }
+    .now .bio { display: none; }
+    .contact { font-size: 0.875rem; display: flex; justify-content: space-between; gap: 0.5rem; }
+    .items { gap: clamp(0.75rem, 5vh - 1.8rem, 1.25rem); }
+    hr { margin: clamp(0.85rem, 6vh - 2.3rem, 1.4rem) 0; }
+    .stars { margin: 0.5rem 0; }
+    .barcode { margin-top: 0.75rem; height: 30px; }
     .item.selected { background: var(--ink); color: var(--paper); }
     .now { padding: 0.5rem; margin: -0.5rem; outline: none; cursor: default; }
     .now.selected { background: var(--ink); color: var(--paper); }
     .item.selected .host, .item.selected .leader { color: var(--paper); border-color: var(--paper); }
 
-    .stage { display: block; flex: 1; max-width: 64rem; margin: 0 auto; }
+    .stage {
+      display: block; flex: 1; min-width: 0; max-width: 44rem; margin: 0 auto;
+      position: sticky; top: 1rem;
+    }
     .display {
       display: block; margin: 0;
       padding: 1.4rem; background: #ecebe6; border-radius: 10px;
@@ -536,17 +527,37 @@ const barRects = bars.map((w, i) => {
       background: var(--paper); padding: 1.25rem; border-radius: 2px;
       box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.18);
     }
-    .display-canvas { display: block; width: 100%; image-rendering: pixelated; border: 1.5px solid var(--ink); }
+    .display-canvas { display: block; width: 100%; aspect-ratio: 2; image-rendering: pixelated; border: 1.5px solid var(--ink); }
     .display.flicker .screen { filter: invert(1); }
 
-    /* fixed height, so switching projects never moves anything */
-    .caption { height: 9.5rem; margin-top: 1.75rem; padding: 0 0.25rem; max-width: 40rem; }
+    /* Reserve room for the longer project captions. */
+    .caption { min-height: 14rem; margin-top: 1.5rem; padding: 0 0.25rem; max-width: 40rem; }
     .caption-kicker { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+    .caption-kicker:empty, .caption-title:empty { display: none; }
     .caption-title { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; margin: 0.1rem 0 0.4rem; }
     .caption-body { line-height: 1.55; }
     .caption-link { display: inline-block; margin-top: 0.5rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
     .caption-link:hover { background: var(--ink); color: var(--paper); }
     .caption-link[hidden] { display: none; }
+  }
+
+  @media (min-width: 1040px) and (max-height: 880px) {
+    .stars { display: none; }
+    footer { margin-top: 0.85rem; }
+    footer p:not(.order-no) { display: inline; }
+    footer p:first-child { margin-right: 1ch; }
+    .barcode { height: 24px; margin: 0.5rem auto 0.25rem; }
+    .icon { width: 26px; height: 26px; }
+  }
+
+  @media (min-width: 1040px) and (max-height: 710px) {
+    body { padding-block: 0.5rem; }
+    .receipt { padding-block: 0.85rem 1.1rem; }
+    header { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+    .brand { grid-row: span 2; margin: 0; padding-inline: 0.65rem; }
+    .items { gap: 0.6rem; }
+    .item { padding-block: 0.3rem; margin-block: -0.3rem; }
+    .stage { max-width: 80vh; }
   }
 
   @media (max-width: 480px) {
