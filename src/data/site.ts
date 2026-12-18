@@ -37,12 +37,13 @@ export const projects = [
     crop: [0.08, 0.33, 0.84, 0.28],
   },
   {
-    name: 'Hermes Bot',
-    url: 'https://github.com/dantemoon1/hermes-bot',
-    host: 'github.com/dantemoon1',
-    blurb: 'A Mac app for chatting with your own Hermes bots.',
-    detail: 'I built the permission prompts right into the chat. When a bot wants to run a command, you can see it and decide whether to let it run.',
-    image: '/shots/hermes-bot.png',
+    name: 'Hermie',
+    url: 'https://hermiebot.com',
+    host: 'hermiebot.com',
+    blurb: 'A nicer home for your Hermes bots on iPhone, iPad and Mac.',
+    detail: 'Connects to your own Hermes server with group chats, voice and synced Spaces. Your bots keep working in the background and check in when they need you.',
+    image: '/shots/hermie.png',
+    scale: 0.75, // Keep the chat preview legible on small screens.
     crop: [0, 0, 1, 1],
   },
   {
